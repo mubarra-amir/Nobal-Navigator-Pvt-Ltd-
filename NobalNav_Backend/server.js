@@ -14,7 +14,10 @@ const app = express();
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:4173',
-];
+  'https://nobal-nav-frontend.vercel.app',
+  'https://nobal-navigator-pvt-ltd.vercel.app',
+  process.env.FRONTEND_URL,
+].filter(Boolean);
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
