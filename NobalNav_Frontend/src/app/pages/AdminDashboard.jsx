@@ -19,8 +19,15 @@ export default function AdminDashboard({ setIsLoggedIn }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("adminToken");
-    if (!token) {
+    // Auth token is an httpOnly cookie (invisible to JS) — AdminLogin only
+    // stores adminUser in localStorage, so gate on that instead. The
+    // ProtectedRoute in App.jsx already guards this page, and a 401 from
+    // fetchBookings logs out. Checking for a token in localStorage here always failed
+    // and bounced a logged-in admin straight back to /admin.
+    const stored = localStorage.getItem("adminUser");
+    let isAdmin = false;
+    try { isAdmin = JSON.parse(stored || "null")?.is_admin === true; } catch { isAdmin = false; }
+    if (!isAdmin) {
       navigate("/admin");
       return;
     }
@@ -34,8 +41,8 @@ export default function AdminDashboard({ setIsLoggedIn }) {
       setBookings(data);
     } catch (err) {
       if (err.response?.status === 401) {
-        localStorage.removeItem("adminToken");
         localStorage.removeItem("adminUser");
+        if (setIsLoggedIn) setIsLoggedIn(false);
         navigate("/admin");
         return;
       }
