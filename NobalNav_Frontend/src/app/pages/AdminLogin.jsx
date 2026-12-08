@@ -5,6 +5,7 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
+import { Toaster } from "../components/ui/sonner";
 import { Lock, Mail, Eye, EyeOff, Shield, Users, ArrowRight, ShieldX, AlertTriangle } from "lucide-react";
 import logo from "../components/logo.png";
 import api from "../../api";
@@ -83,6 +84,7 @@ export default function AdminLogin({ setIsLoggedIn }) {
   const [credentials, setCredentials] = useState({ email: "", password: "" });
   const [isLoading, setIsLoading] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
+  const [error, setError] = useState("");
 
   const handleChange = (e) => {
     setCredentials({ ...credentials, [e.target.name]: e.target.value });
@@ -90,6 +92,7 @@ export default function AdminLogin({ setIsLoggedIn }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
     setIsLoading(true);
     try {
       const { data } = await api.post("/auth/login", credentials);
@@ -105,8 +108,15 @@ export default function AdminLogin({ setIsLoggedIn }) {
       setIsLoggedIn(true);
       toast.success("Login successful!");
       navigate("/admin/dashboard");
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Invalid credentials. Please try again.");
+    } catch (err) {
+      // Backend returns 401 with "Invalid email or password" for both a
+      // wrong password and an account that does not exist (it does not
+      // distinguish the two). Show that message in the page itself so the
+      // user can see it — toasts alone are invisible on this page, because
+      // <Toaster> only lives inside Layout and /admin renders outside it.
+      const msg = err.response?.data?.message || "Invalid credentials. Please try again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsLoading(false);
     }
@@ -118,6 +128,9 @@ export default function AdminLogin({ setIsLoggedIn }) {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center px-4">
+      {/* Toasts were invisible on this page: <Toaster> only lived inside
+          Layout, and /admin renders outside Layout. Mount it here too. */}
+      <Toaster position="top-right" />
       <style>{`
         @keyframes floatOrb1 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(30px,-40px) scale(1.1)} }
         @keyframes floatOrb2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-20px,30px) scale(1.05)} }
@@ -162,6 +175,17 @@ export default function AdminLogin({ setIsLoggedIn }) {
 
         <Card className="border border-white/10 bg-white/5 backdrop-blur-xl shadow-2xl">
           <CardContent className="p-8">
+            {/* Visible error banner: the backend's message, shown in the
+                page itself. The backend returns the same 401 message for
+                a wrong password and for an account that does not exist. */}
+            {error && (
+              <div role="alert" className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                {error}
+                <span className="block mt-1 text-red-400">
+                  This portal is for admin accounts only — if this account is not marked as an admin (is_admin) in the database, it cannot access the Admin Dashboard.
+                </span>
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
                 <Label htmlFor="email" className="text-slate-300 font-medium text-sm">Email Address</Label>
