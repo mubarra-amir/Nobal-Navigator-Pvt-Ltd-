@@ -5,6 +5,7 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
+import { Toaster } from "../components/ui/sonner";
 import { Lock, Mail, Eye, EyeOff, User, Phone, ArrowRight, Shield } from "lucide-react";
 import logo from "../components/logo.png";
 import api from "../../api";
@@ -16,8 +17,9 @@ export default function Login({ setUser, setIsAdminLoggedIn }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const from = location.state?.from || "/book";
+  const from = location.state?.from || "/";
 
   const [loginData, setLoginData] = useState({ email: "", password: "" });
   const [signupData, setSignupData] = useState({
@@ -26,6 +28,7 @@ export default function Login({ setUser, setIsAdminLoggedIn }) {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    setError("");
     setIsLoading(true);
     try {
       const { data } = await api.post("/auth/login", loginData);
@@ -35,7 +38,13 @@ export default function Login({ setUser, setIsAdminLoggedIn }) {
       toast.success(`Welcome back, ${data.user.fullName}!`);
       navigate(from, { replace: true });
     } catch (err) {
-      toast.error(err.response?.data?.message || "Invalid email or password. Please try again.");
+      // Backend returns 401 with "Invalid email or password" for both a
+      // wrong password and an account that does not exist (it does not
+      // distinguish the two). Show that message in the page itself so the
+      // user can see it — toasts alone are invisible on this page.
+      const msg = err.response?.data?.message || "Invalid email or password. Please try again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsLoading(false);
     }
@@ -51,6 +60,7 @@ export default function Login({ setUser, setIsAdminLoggedIn }) {
       toast.error("Password must be at least 6 characters.");
       return;
     }
+    setError("");
     setIsLoading(true);
     try {
       const { data } = await api.post("/auth/signup", {
@@ -65,7 +75,9 @@ export default function Login({ setUser, setIsAdminLoggedIn }) {
       toast.success(`Account created! Welcome, ${data.user.fullName}!`);
       navigate(from, { replace: true });
     } catch (err) {
-      toast.error(err.response?.data?.message || "Something went wrong. Please try again.");
+      const msg = err.response?.data?.message || "Something went wrong. Please try again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsLoading(false);
     }
@@ -73,6 +85,9 @@ export default function Login({ setUser, setIsAdminLoggedIn }) {
 
   return (
     <div className="min-h-screen flex">
+      {/* Toasts were invisible on this page: <Toaster> only lived inside
+          Layout, and /login renders outside Layout. Mount it here too. */}
+      <Toaster position="top-right" />
       <style>{`
         @keyframes floatOrb1 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(30px,-40px) scale(1.1)} }
         @keyframes floatOrb2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-20px,25px) scale(1.05)} }
@@ -162,11 +177,11 @@ export default function Login({ setUser, setIsAdminLoggedIn }) {
 
           {/* Toggle Tabs */}
           <div className="flex bg-gray-200 rounded-xl p-1 mb-8">
-            <button onClick={() => setMode("login")}
+            <button onClick={() => { setMode("login"); setError(""); }}
               className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${mode === "login" ? "bg-white text-blue-700 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}>
               Sign In
             </button>
-            <button onClick={() => setMode("signup")}
+            <button onClick={() => { setMode("signup"); setError(""); }}
               className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${mode === "signup" ? "bg-white text-blue-700 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}>
               Create Account
             </button>
@@ -174,6 +189,20 @@ export default function Login({ setUser, setIsAdminLoggedIn }) {
 
           <Card className="border-0 shadow-xl shadow-blue-100/50">
             <CardContent className="p-8">
+              {/* Visible error banner: the backend's message, shown in the
+                  page itself. The backend returns the same 401 message for
+                  a wrong password and for an account that does not exist,
+                  so the hint below points unregistered users to sign up. */}
+              {error && (
+                <div role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  {error}
+                  {mode === "login" && (
+                    <span className="block mt-1 text-red-600">
+                      If you have not created an account yet, switch to Create Account above — this email may not be registered.
+                    </span>
+                  )}
+                </div>
+              )}
               {mode === "login" ? (
                 <form onSubmit={handleLogin} className="space-y-5">
                   <div>
